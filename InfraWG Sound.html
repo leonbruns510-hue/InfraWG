@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>BLE Soundboard</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    @font-face {
+        font-family: "DB Sans";
+        src: local("DB Sans");
+    }
+
+    body {
+        margin: 0;
+        background: #f4f4f4;
+        color: #222;
+        font-family: "DB Sans", Arial, sans-serif;
+    }
+
+    header {
+        background: #ec0016;
+        color: white;
+        padding: 22px;
+        text-align: center;
+    }
+
+    header h1 {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 600;
+    }
+
+    header p {
+        margin: 6px 0 0;
+        opacity: 0.9;
+    }
+
+    .container {
+        max-width: 1100px;
+        margin: 30px auto;
+        padding: 0 20px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 14px;
+        padding: 24px;
+        margin-bottom: 22px;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+    }
+
+    h2 {
+        margin-top: 0;
+        font-weight: 600;
+    }
+
+    button {
+        border: none;
+        border-radius: 8px;
+        padding: 13px 20px;
+        font-family: inherit;
+        font-size: 16px;
+        cursor: pointer;
+        transition: 0.15s;
+    }
+
+    button:hover {
+        transform: translateY(-1px);
+    }
+
+    .primary {
+        background: #ec0016;
+        color: white;
+    }
+
+    .secondary {
+        background: #e5e5e5;
+        color: #222;
+    }
+
+    .danger {
+        background: #b00020;
+        color: white;
+    }
+
+    .mode-buttons {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .mode-button.active {
+        background: #ec0016;
+        color: white;
+    }
+
+    #uploadArea {
+        display: none;
+    }
+
+    input[type="file"] {
+        display: none;
+    }
+
+    .upload-label {
+        display: inline-block;
+        background: #ec0016;
+        color: white;
+        padding: 13px 20px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .sound-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 15px;
+        margin-top: 20px;
+    }
+
+    .sound-button {
+        min-height: 100px;
+        background: #ffffff;
+        border: 2px solid #ddd;
+        border-radius: 12px;
+        padding: 18px;
+        text-align: left;
+        cursor: pointer;
+        font-family: inherit;
+        transition: 0.15s;
+    }
+
+    .sound-button:hover {
+        border-color: #ec0016;
+        background: #fafafa;
+    }
+
+    .sound-button:active {
+        transform: scale(0.98);
+    }
+
+    .sound-name {
+        display: block;
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 8px;
+        word-break: break-word;
+    }
+
+    .sound-status {
+        font-size: 13px;
+        color: #666;
+    }
+
+    .status {
+        padding: 14px;
+        border-radius: 8px;
+        background: #eee;
+        margin-top: 15px;
+    }
+
+    .online {
+        color: #087f23;
+        font-weight: 600;
+    }
+
+    .offline {
+        color: #b00020;
+        font-weight: 600;
+    }
+
+    #receiverArea {
+        display: none;
+        text-align: center;
+    }
+
+    #receiverMessage {
+        font-size: 20px;
+        margin: 25px 0;
+    }
+
+    .big-button {
+        font-size: 20px;
+        padding: 18px 30px;
+    }
+
+    .progress {
+        width: 100%;
+        height: 8px;
+        background: #ddd;
+        border-radius: 5px;
+        overflow: hidden;
+        margin-top: 15px;
+        display: none;
+    }
+
+    .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: #ec0016;
+    }
+
+    .receiver-animation {
+        width: 120px;
+        height: 120px;
+        margin: 25px auto;
+        border-radius: 50%;
+        background: #ec0016;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 45px;
+        animation: none;
+    }
+
+    .receiver-animation.playing {
+        animation: pulse 0.7s infinite alternate;
+    }
+
+    @keyframes pulse {
+        from {
+            transform: scale(1);
+        }
+        to {
+            transform: scale(1.12);
+        }
+    }
+
+    .device-list {
+        margin-top: 15px;
+    }
+
+    .device {
+        background: #f3f3f3;
+        padding: 10px 14px;
+        border-radius: 7px;
+        margin-bottom: 8px;
+    }
+
+    .small {
+        font-size: 13px;
+        color: #666;
+    }
+
+    #controllerArea {
+        display: none;
+    }
+
+    #loginArea {
+        display: block;
+    }
+
+    @media(max-width:600px) {
+        header h1 {
+            font-size: 24px;
+        }
+
+        .container {
+            margin-top: 15px;
+        }
+
+        .sound-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>BLE Soundboard</h1>
+    <p>Multi-Device Sound System</p>
+</header>
+
+<div class="container">
+
+    <!-- AUSWAHL DES MODUS -->
+
+    <div class="card" id="loginArea">
+
+        <h2>Gerät auswählen</h2>
+
+        <p>
+            Ein Gerät wird als Steuergerät verwendet.
+            Alle anderen Geräte sind Empfänger.
+        </p>
+
+        <div class="mode-buttons">
+
+            <button
+                class="primary mode-button"
+                onclick="startController()">
+                Steuergerät
+            </button>
+
+            <button
+                class="secondary mode-button"
+                onclick="startReceiver()">
+                Empfänger
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- STEUERGERÄT -->
+
+    <div id="controllerArea">
+
+        <div class="card">
+
+            <h2>Steuergerät</h2>
+
+            <div class="status">
+                Status:
+                <span id="connectionStatus" class="offline">
+                    Verbinde...
+                </span>
+            </div>
+
+        </div>
+
+
+        <div class="card">
+
+            <h2>Sounds hinzufügen</h2>
+
+            <p>
+                Lade eine MP3-Datei hoch und gib ihr einen Namen.
+            </p>
+
+            <label class="upload-label">
+                MP3 auswählen
+                <input
+                    type="file"
+                    id="fileInput"
+                    accept="audio/mpeg,audio/mp3">
+            </label>
+
+            <div class="progress" id="progress">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <div id="uploadStatus"></div>
+
+        </div>
+
+
+        <div class="card">
+
+            <h2>Sounds</h2>
+
+            <div id="soundGrid" class="sound-grid"></div>
+
+        </div>
+
+
+        <div class="card">
+
+            <h2>Empfänger</h2>
+
+            <div id="deviceList" class="device-list">
+                Keine Empfänger verbunden.
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- EMPFÄNGER -->
+
+    <div id="receiverArea">
+
+        <div class="card">
+
+            <h2>Empfänger</h2>
+
+            <div class="status">
+                Verbindung:
+                <span id="receiverConnection" class="offline">
+                    Verbinde...
+                </span>
+            </div>
+
+            <div
+                id="receiverAnimation"
+                class="receiver-animation">
+                🔊
+            </div>
+
+            <div id="receiverMessage">
+                Warte auf einen Sound...
+            </div>
+
+            <button
+                class="primary big-button"
+                id="activateButton"
+                onclick="activateReceiver()">
+                Empfänger aktivieren
+            </button>
+
+            <p class="small">
+                Diese Taste muss einmal auf jedem Empfänger
+                gedrückt werden, damit der Browser Audio abspielen darf.
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- FIREBASE -->
+
+<script type="module">
+
+import { initializeApp }
+    from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+
+import {
+    getDatabase,
+    ref,
+    set,
+    push,
+    onValue,
+    remove,
+    onDisconnect,
+    runTransaction
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
+
+import {
+    getStorage,
+    ref as storageRef,
+    uploadBytesResumable,
+    getDownloadURL
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
+
+import {
+    getAuth,
+    signInAnonymously
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+
+/*
+=========================================================
+ FIREBASE KONFIGURATION
+=========================================================
+
+Hier deine Firebase-Konfiguration eintragen.
+
+Firebase Console:
+https://console.firebase.google.com/
+
+Projekt erstellen
+→ Web-App hinzufügen
+→ Konfiguration hier einfügen
+
+=========================================================
+*/
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAYuD0lVlsOaKphQ4_QSIDPx_HmXs70IbI",
+  authDomain: "infrawg-966d5.firebaseapp.com",
+  databaseURL: "https://infrawg-966d5-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "infrawg-966d5",
+  storageBucket: "infrawg-966d5.firebasestorage.app",
+  messagingSenderId: "925713567184",
+  appId: "1:925713567184:web:f2cb96e807f328c1437dd5",
+  measurementId: "G-GZ7HPLXKSL"
+};
+
+
+/*
+=========================================================
+ INITIALISIERUNG
+=========================================================
+*/
+
+const app = initializeApp(firebaseConfig);
+
+const db = getDatabase(app);
+
+const storage = getStorage(app);
+
+const auth = getAuth(app);
+
+let currentUser = null;
+
+let audioUnlocked = false;
+
+let receiverAudio = null;
+
+
+/*
+=========================================================
+ ANONYMER LOGIN
+=========================================================
+*/
+
+await signInAnonymously(auth);
+
+currentUser = auth.currentUser;
+
+
+/*
+=========================================================
+ GLOBALE FUNKTIONEN
+=========================================================
+*/
+
+window.startController = function() {
+
+    document.getElementById("loginArea").style.display = "none";
+
+    document.getElementById("controllerArea").style.display = "block";
+
+    registerController();
+
+    loadSounds();
+
+    loadReceivers();
+};
+
+
+/*
+=========================================================
+ STEUERGERÄT REGISTRIEREN
+=========================================================
+*/
+
+async function registerController() {
+
+    const controllerRef =
+        ref(db, "system/controller");
+
+    /*
+     * Es kann immer nur EIN Steuergerät geben.
+     */
+
+    const result =
+        await runTransaction(
+            controllerRef,
+            current => {
+
+                if (current === null) {
+
+                    return {
+                        id: currentUser.uid,
+                        online: true,
+                        timestamp: Date.now()
+                    };
+
+                }
+
+                if (current.id === currentUser.uid) {
+
+                    return current;
+
+                }
+
+                return;
+
+            }
+        );
+
+
+    if (!result.committed) {
+
+        alert(
+            "Es existiert bereits ein Steuergerät.\n\n" +
+            "Dieses Gerät kann deshalb nur als Empfänger verwendet werden."
+        );
+
+        location.reload();
+
+        return;
+    }
+
+
+    onDisconnect(controllerRef).remove();
+
+    document.getElementById(
+        "connectionStatus"
+    ).textContent = "Steuergerät aktiv";
+
+    document.getElementById(
+        "connectionStatus"
+    ).className = "online";
+}
+
+
+/*
+=========================================================
+ EMPFÄNGER STARTEN
+=========================================================
+*/
+
+window.startReceiver = function() {
+
+    document.getElementById("loginArea").style.display = "none";
+
+    document.getElementById("receiverArea").style.display = "block";
+
+    registerReceiver();
+
+    listenForCommands();
+
+};
+
+
+/*
+=========================================================
+ EMPFÄNGER REGISTRIEREN
+=========================================================
+*/
+
+async function registerReceiver() {
+
+    const receiverRef =
+        ref(
+            db,
+            "receivers/" + currentUser.uid
+        );
+
+    await set(
+        receiverRef,
+        {
+            id: currentUser.uid,
+            online: true,
+            lastSeen: Date.now()
+        }
+    );
+
+    onDisconnect(receiverRef).remove();
+
+    document.getElementById(
+        "receiverConnection"
+    ).textContent = "Verbunden";
+
+    document.getElementById(
+        "receiverConnection"
+    ).className = "online";
+}
+
+
+/*
+=========================================================
+ AUDIO AUF EMPFÄNGER FREISCHALTEN
+=========================================================
+*/
+
+window.activateReceiver = async function() {
+
+    try {
+
+        receiverAudio =
+            new Audio();
+
+        receiverAudio.volume = 1;
+
+        /*
+         * Stilles Audio-Element starten.
+         * Dadurch wird Audio auf vielen Browsern
+         * für spätere Wiedergabe freigeschaltet.
+         */
+
+        receiverAudio.src =
+            "data:audio/mp3;base64,//uQxAAAAAAAAAAAAAAAAAAAA";
+
+        await receiverAudio.play();
+
+        receiverAudio.pause();
+
+        audioUnlocked = true;
+
+        document.getElementById(
+            "activateButton"
+        ).style.display = "none";
+
+        document.getElementById(
+            "receiverMessage"
+        ).textContent =
+            "Empfänger ist bereit. Warte auf einen Sound...";
+
+    } catch(error) {
+
+        alert(
+            "Der Browser hat die Audiowiedergabe noch nicht freigegeben. " +
+            "Bitte erneut auf die Taste drücken."
+        );
+
+    }
+
+};
+
+
+/*
+=========================================================
+ COMMANDS EMPFANGEN
+=========================================================
+*/
+
+function listenForCommands() {
+
+    const commandRef =
+        ref(db, "system/currentCommand");
+
+    onValue(commandRef, snapshot => {
+
+        const command = snapshot.val();
+
+        if (!command) {
+            return;
+        }
+
+        playReceiverSound(command);
+
+    });
+
+}
+
+
+/*
+=========================================================
+ SOUND AUF ALLEN EMPFÄNGERN ABSPIELEN
+=========================================================
+*/
+
+async function playReceiverSound(command) {
+
+    if (!audioUnlocked) {
+
+        document.getElementById(
+            "receiverMessage"
+        ).textContent =
+            "Bitte zuerst den Empfänger aktivieren.";
+
+        return;
+    }
+
+
+    if (!receiverAudio) {
+
+        receiverAudio = new Audio();
+
+    }
+
+
+    try {
+
+        receiverAudio.pause();
+
+        receiverAudio.currentTime = 0;
+
+        receiverAudio.src = command.url;
+
+        receiverAudio.load();
+
+        await receiverAudio.play();
+
+        document.getElementById(
+            "receiverMessage"
+        ).textContent =
+            "▶ " + command.name;
+
+        const animation =
+            document.getElementById(
+                "receiverAnimation"
+            );
+
+        animation.classList.add("playing");
+
+
+        receiverAudio.onended = () => {
+
+            animation.classList.remove("playing");
+
+            document.getElementById(
+                "receiverMessage"
+            ).textContent =
+                "Warte auf einen Sound...";
+
+        };
+
+
+    } catch(error) {
+
+        console.error(
+            "Audio konnte nicht abgespielt werden:",
+            error
+        );
+
+    }
+
+}
+
+
+/*
+=========================================================
+ SOUNDS HOCHLADEN
+=========================================================
+*/
+
+document
+    .getElementById("fileInput")
+    .addEventListener("change", async event => {
+
+        const file = event.target.files[0];
+
+        if (!file) {
+            return;
+        }
+
+
+        if (file.type !== "audio/mpeg") {
+
+            alert(
+                "Bitte eine MP3-Datei auswählen."
+            );
+
+            return;
+        }
+
+
+        /*
+         * Namen abfragen
+         */
+
+        let soundName =
+            prompt(
+                "Wie soll der Sound heißen?"
+            );
+
+
+        if (!soundName) {
+
+            soundName =
+                file.name
+                    .replace(".mp3", "");
+
+        }
+
+
+        soundName =
+            soundName.trim();
+
+
+        const uniqueName =
+            Date.now() +
+            "_" +
+            Math.random()
+                .toString(36)
+                .substring(2) +
+            ".mp3";
+
+
+        const fileRef =
+            storageRef(
+                storage,
+                "sounds/" + uniqueName
+            );
+
+
+        const progress =
+            document.getElementById(
+                "progress"
+            );
+
+        const progressBar =
+            document.getElementById(
+                "progressBar"
+            );
+
+        const uploadStatus =
+            document.getElementById(
+                "uploadStatus"
+            );
+
+
+        progress.style.display = "block";
+
+        uploadStatus.textContent =
+            "Upload läuft...";
+
+
+        const uploadTask =
+            uploadBytesResumable(
+                fileRef,
+                file
+            );
+
+
+        uploadTask.on(
+            "state_changed",
+
+            snapshot => {
+
+                const percentage =
+                    (
+                        snapshot.bytesTransferred /
+                        snapshot.totalBytes
+                    ) * 100;
+
+                progressBar.style.width =
+                    percentage + "%";
+
+            },
+
+            error => {
+
+                console.error(error);
+
+                uploadStatus.textContent =
+                    "Upload fehlgeschlagen.";
+
+            },
+
+            async () => {
+
+                const url =
+                    await getDownloadURL(
+                        uploadTask.snapshot.ref
+                    );
+
+
+                const soundRef =
+                    push(
+                        ref(db, "sounds")
+                    );
+
+
+                await set(
+                    soundRef,
+                    {
+                        id: soundRef.key,
+                        name: soundName,
+                        url: url,
+                        filename: file.name,
+                        created: Date.now()
+                    }
+                );
+
+
+                uploadStatus.textContent =
+                    "Sound erfolgreich gespeichert.";
+
+                progress.style.display =
+                    "none";
+
+                progressBar.style.width =
+                    "0%";
+
+                document.getElementById(
+                    "fileInput"
+                ).value = "";
+
+            }
+        );
+
+    });
+
+
+/*
+=========================================================
+ SOUNDS LADEN
+=========================================================
+*/
+
+function loadSounds() {
+
+    const soundsRef =
+        ref(db, "sounds");
+
+
+    onValue(
+        soundsRef,
+        snapshot => {
+
+            const sounds =
+                snapshot.val() || {};
+
+            const grid =
+                document.getElementById(
+                    "soundGrid"
+                );
+
+
+            grid.innerHTML = "";
+
+
+            const soundArray =
+                Object.values(sounds)
+                    .sort(
+                        (a,b) =>
+                            a.created -
+                            b.created
+                    );
+
+
+            if (soundArray.length === 0) {
+
+                grid.innerHTML =
+                    "<p>Noch keine Sounds vorhanden.</p>";
+
+                return;
+            }
+
+
+            soundArray.forEach(sound => {
+
+                const button =
+                    document.createElement(
+                        "button"
+                    );
+
+                button.className =
+                    "sound-button";
+
+
+                button.innerHTML =
+
+                    '<span class="sound-name">' +
+                    escapeHTML(sound.name) +
+                    '</span>' +
+
+                    '<span class="sound-status">' +
+                    'Auf allen Empfängern abspielen' +
+                    '</span>';
+
+
+                button.onclick =
+                    () => playSound(sound);
+
+
+                grid.appendChild(button);
+
+            });
+
+        }
+    );
+
+}
+
+
+/*
+=========================================================
+ SOUND VOM STEUERGERÄT AUSLÖSEN
+=========================================================
+*/
+
+async function playSound(sound) {
+
+    const commandRef =
+        ref(
+            db,
+            "system/currentCommand"
+        );
+
+
+    /*
+     * Eine neue ID sorgt dafür,
+     * dass auch derselbe Sound zweimal
+     * hintereinander abgespielt werden kann.
+     */
+
+    await set(
+        commandRef,
+        {
+            id:
+                Date.now() +
+                "_" +
+                Math.random(),
+
+            soundId:
+                sound.id,
+
+            name:
+                sound.name,
+
+            url:
+                sound.url,
+
+            timestamp:
+                Date.now(),
+
+            controller:
+                currentUser.uid
+        }
+    );
+
+}
+
+
+/*
+=========================================================
+ EMPFÄNGER ANZEIGEN
+=========================================================
+*/
+
+function loadReceivers() {
+
+    const receiversRef =
+        ref(
+            db,
+            "receivers"
+        );
+
+
+    onValue(
+        receiversRef,
+        snapshot => {
+
+            const receivers =
+                snapshot.val() || {};
+
+            const list =
+                document.getElementById(
+                    "deviceList"
+                );
+
+
+            const values =
+                Object.values(receivers);
+
+
+            if (values.length === 0) {
+
+                list.innerHTML =
+                    "Keine Empfänger verbunden.";
+
+                return;
+            }
+
+
+            list.innerHTML = "";
+
+
+            values.forEach(
+                (receiver, index) => {
+
+                    const div =
+                        document.createElement(
+                            "div"
+                        );
+
+                    div.className =
+                        "device";
+
+
+                    div.innerHTML =
+                        "🔊 Empfänger " +
+                        (index + 1) +
+                        " <span class='online'>● Online</span>";
+
+
+                    list.appendChild(div);
+
+                }
+            );
+
+        }
+    );
+
+}
+
+
+/*
+=========================================================
+ HTML SICHER AUSGEBEN
+=========================================================
+*/
+
+function escapeHTML(text) {
+
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+}
+
+
+/*
+=========================================================
+ VERHINDERN, DASS EIN ZWEITES STEUERGERÄT
+ DIE SEITE ALS CONTROLLER NUTZT
+=========================================================
+*/
+
+onValue(
+    ref(db, "system/controller"),
+    snapshot => {
+
+        const controller =
+            snapshot.val();
+
+        if (
+            controller &&
+            currentUser &&
+            controller.id !== currentUser.uid
+        ) {
+
+            /*
+             * Nur relevant, wenn dieses Gerät
+             * bereits als Steuergerät läuft.
+             */
+
+            const controllerArea =
+                document.getElementById(
+                    "controllerArea"
+                );
+
+            if (
+                controllerArea.style.display ===
+                "block"
+            ) {
+
+                alert(
+                    "Dieses Gerät ist nicht das aktive Steuergerät."
+                );
+
+            }
+
+        }
+
+    }
+);
+
+</script>
+
+</body>
+</html>
